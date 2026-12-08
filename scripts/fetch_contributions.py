@@ -48,8 +48,8 @@ def fetch_days():
         if re.search(r"no contributions", text, re.I):
             count = 0
         else:
-            m = re.match(r"(\d+)", text)
-            count = int(m.group(1)) if m else 0
+            m = re.match(r"([\d,]+)", text)
+            count = int(m.group(1).replace(",", "")) if m else 0
 
         level = int(td.get("data-level") or 0)
         days.append({

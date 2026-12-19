@@ -2,14 +2,22 @@ name: Update profile art
 
 on:
   schedule:
-    # 10:00 PM IST (UTC+5:30) = 16:30 UTC
+    # 10:00 PM IST (UTC+5:30) = 16:30 UTC -- primary refresh
     - cron: "30 16 * * *"
+    # 9:30 AM IST = 04:00 UTC -- backup slot; GitHub silently skips or delays
+    # scheduled runs on low-activity repos, so give the day a second chance.
+    - cron: "0 4 * * *"
   workflow_dispatch: {}
   push:
     branches: [main]
 
 permissions:
   contents: write
+
+# Never let a delayed run race the next one; queue instead of cancelling.
+concurrency:
+  group: profile-art
+  cancel-in-progress: false
 
 jobs:
   profile-art:

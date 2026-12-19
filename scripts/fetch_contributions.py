@@ -8,6 +8,7 @@ longest streak, best day, monthly totals), and week grid.
 No token, no auth, no GraphQL -- just the public HTML GitHub already serves.
 Run daily by .github/workflows/update-profile-art.yml.
 """
+import argparse
 import datetime
 import json
 import os
@@ -25,6 +26,10 @@ DATA_DIR = SCRIPT_DIR.parent / "data"
 OUT_PATH = DATA_DIR / "contributions.json"
 
 PALETTE = ["#161b22", "#0e4429", "#006d32", "#26a641", "#39d353", "#69f0a0"]
+
+# GitHub buckets contribution days by the profile's local timezone, and the
+# scheduled runs are timed around it, so "today" here is IST.
+IST = datetime.timezone(datetime.timedelta(hours=5, minutes=30))
 
 
 def fetch_days():
@@ -61,6 +66,32 @@ def fetch_days():
 
     days.sort(key=lambda d: d["date"])
     return days
+
+
+def apply_own_commit(days, assume_commit):
+    """Credit today with the contribution this run is about to create.
+
+    The workflow scrapes GitHub *before* pushing the commit that refreshes this
+    file, so today's own contribution is never visible to the scrape. Without
+    this, every published snapshot records today as 0 and the streak as ending
+    yesterday -- and if GitHub skips the next day's run, that 0 becomes
+    permanent. Since the run is guaranteed to add a contribution today, count it
+    explicitly.
+
+    Returns (days, credited_date_or_None).
+    """
+    if not assume_commit or not days:
+        return days, None
+
+    today = datetime.datetime.now(IST).date().isoformat()
+    last = days[-1]
+    if last["date"] != today or last["count"] > 0:
+        return days, None
+
+    last["count"] = 1
+    last["level"] = 1
+    last["color"] = PALETTE[1]
+    return days, today
 
 
 def compute_current_streak(days):
@@ -166,12 +197,26 @@ def build_data(days):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--no-assume-commit",
+        action="store_true",
+        help="do not credit today with the commit this run is about to push "
+             "(use for local runs that will not commit)",
+    )
+    args = parser.parse_args()
+
     print(f"[1/3] Fetching contributions from {URL} …")
     days = fetch_days()
     print(f"      Parsed {len(days)} days")
 
+    days, credited = apply_own_commit(days, assume_commit=not args.no_assume_commit)
+    if credited:
+        print(f"      Credited {credited} with this run's own refresh commit")
+
     print("[2/3] Computing stats and week grid …")
     data = build_data(days)
+    data["assumes_own_commit"] = bool(credited)
 
     print(f"[3/3] Writing to {OUT_PATH} …")
     DATA_DIR.mkdir(exist_ok=True)

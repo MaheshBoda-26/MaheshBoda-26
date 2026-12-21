@@ -1,6 +1,6 @@
 {
   "username": "MaheshBoda-26",
-  "fetched_at": "2026-12-21T11:37:57Z",
+  "fetched_at": "2026-12-21T23:11:53Z",
   "range": {
     "start": "2025-12-21",
     "end": "2026-12-21"
@@ -4611,5 +4611,5 @@
       "end": "2026-12-21"
     }
   },
-  "assumes_own_commit": true
+  "assumes_own_commit": false
 }
